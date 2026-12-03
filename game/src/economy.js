@@ -3,9 +3,9 @@
 // buildings, gold flows market → trader. The streak is the score's engine:
 // every fed day in a row multiplies that day's points, and one hungry day
 // resets it to ×1. That is the whole risk, written on the HUD.
-import { BUILDINGS, EXPEDITION, NAMES, SEASON_FARM, SEASON_WOOD } from './config.js';
+import { BUILDINGS, EXPEDITION, SEASON_FARM, SEASON_WOOD } from './config.js';
 import {
-  addFloater, assignJobs, awardMedal, buildingCounts, dailyAppetite, makeColonist,
+  addFloater, assignJobs, awardMedal, buildingCounts, claimName, dailyAppetite, makeColonist,
   mouthsToFeed, nextThreat, presentColonists, pushLog, seasonOf,
 } from './state.js';
 import { rollEvent } from './events.js';
@@ -80,10 +80,14 @@ export function dayTick(state) {
 
   // --- Score: (mouths × 10 + buildings × 5) × streak. A fed day raises the
   // streak; a hungry day resets it — the multiplier is the whole gamble.
+  // The day's points are spelled out on the map, so the streak is never a
+  // silent number: "+510 = 30 × 17" over the town hall.
   const buildingsOwned = Object.values(counts).reduce((a, b) => a + b, 0);
   const base = mouths * 10 + buildingsOwned * 5;
   const gained = base * state.streak;
   state.score += gained;
+  const hallPlot = state.plots.find((p) => p.building === 'hall');
+  if (hallPlot && gained > 0) addFloater(state, hallPlot, `+${gained} = ${base} × ${state.streak}`, '#d9a441');
   if (state.hungryToday === 0) {
     state.streak += 1;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
@@ -94,15 +98,17 @@ export function dayTick(state) {
   } else {
     if (state.streak >= 3) pushLog(state, `The ×${state.streak} streak is broken.`);
     state.streak = 1;
+    state.fedDays = 0; // a hungry night breaks the run — the HUD says "in a row" and means it
   }
   if (state.score >= 1000) awardMedal(state, 'score-1000');
   if (state.score >= 5000) awardMedal(state, 'score-5000');
+  if (state.score >= 10000) awardMedal(state, 'score-10000');
   if (state.resources.gold >= 50) awardMedal(state, 'gold-50');
   if (presentColonists(state).length >= 12) awardMedal(state, 'pop-12');
 
   // --- Growth: a migrant arrives every third fed day, if there is a spare bed.
   if (state.hungryToday === 0 && state.fedDays % 3 === 0 && presentColonists(state).length < state.housing) {
-    const name = nextName(state);
+    const name = claimName(state);
     if (name) {
       state.colonists.push(makeColonist(state, name, state.random));
       assignJobs(state);
@@ -146,7 +152,17 @@ export function dayTick(state) {
     pushLog(state, 'Spring! The thaw is here — plant now, while the soil is kind.');
   }
   if (state.day === 28) awardMedal(state, 'day-28');
-  if (state.day === 56) awardMedal(state, 'day-56');
+  // --- The win: 28 full days survived AND a valley worth celebrating — 6
+  // buildings or more. A colony that builds nothing can never win it, however
+  // long it hides; one that builds reaches the festival the morning after.
+  if (state.day >= 29 && !state.over) {
+    const owned = Object.values(counts).reduce((a, b) => a + b, 0);
+    if (owned >= 6) {
+      win(state);
+      return;
+    }
+    if (state.day === 29) pushLog(state, 'The Ember Festival waits — the valley needs 6 buildings first.');
+  }
   state.eventToday = rollEvent(state);
   state.threat = nextThreat(state);
 }
@@ -198,15 +214,22 @@ function resolveExpedition(state) {
   assignJobs(state);
 }
 
+/** Win the game: the valley held a full year and raised a festival. */
+export function win(state) {
+  state.wonYear = true;
+  state.threat = null; // no forecast on the festival morning — the old warning must not linger
+  state.over = {
+    won: true,
+    cause: 'FESTIVAL',
+    detail: `The valley held for a full year — ${presentColonists(state).length} colonists gather for the Ember Festival on day ${state.day}.`,
+    day: state.day,
+    score: state.score,
+  };
+  pushLog(state, 'The Ember Festival! Embervale endures.');
+}
+
 /** End the game with a named cause — never a bare "game over". */
 export function fail(state, cause, detail) {
   state.over = { cause, detail, day: state.day, score: state.score };
   pushLog(state, `The colony failed: ${cause}.`);
-}
-
-function nextName(state) {
-  const used = new Set(state.colonists.map((c) => c.name));
-  const free = NAMES.filter((n) => !used.has(n));
-  if (free.length === 0) return null;
-  return free[Math.floor(state.random() * free.length)];
 }

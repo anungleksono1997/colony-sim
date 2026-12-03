@@ -58,21 +58,6 @@ export function repair(state, plot) {
   return { ok: true };
 }
 
-/** Tear a building down; half its wood comes back, the plot is free again. */
-export function demolish(state, plot) {
-  if (!plot || !plot.building || plot.building === 'hall') return { ok: false, why: 'The hall stands forever.' };
-  const def = BUILDINGS[plot.building];
-  const refund = Math.floor((def.cost.wood ?? 0) / 2);
-  state.resources.wood += refund;
-  if (def.housing) state.housing -= def.housing;
-  if (def.storage) state.storage = Math.max(0, state.storage - def.storage);
-  pushLog(state, `Tore down a ${def.name} (+${refund} wood).`);
-  plot.building = null;
-  plot.damaged = false;
-  assignJobs(state);
-  return { ok: true };
-}
-
 /** The build menu's entries, in order, with live affordability. */
 export function buildMenu(state) {
   return ['hut', 'farm', 'granary', 'lumber', 'quarry', 'kitchen', 'market', 'tower', 'well'].map((id) => {

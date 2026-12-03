@@ -35,18 +35,19 @@ export function createState(random, mode, seed) {
     seed,
     day: 1,
     dayTime: 0, // fraction of the current day that has passed, 0..1
-    speed: 1,
+    speed: 2, // days move at speed 2 by default — speed 1 crawls at 12 s a day
     paused: false,
     score: 0,
     streak: 1, // fed-days-in-a-row multiplier: ×1, ×2, ×3...
     bestStreak: 1, // the highest streak this colony ever reached
-    fedDays: 0,
+    fedDays: 0, // fed days in a row; resets to 0 on a hungry night
     hungryToday: 0,
-    resources: { food: 24, wood: 16, stone: 6, gold: 0 },
+    resources: { food: 24, wood: 24, stone: 6, gold: 0 }, // wood 24: farm + lumber both fit on day 1
     storage: 60, // food cap; granaries raise it
     housing: 4, // colonist cap; huts and the hall raise it
     plots: makeTerrain(random),
     colonists: [],
+    usedNames: new Set(), // every name ever used — the dead never come back as migrants
     log: [],
     floaters: [], // "+12 FOOD" notes that drift up over the map
     expedition: null, // { daysLeft, members } while one is away
@@ -74,9 +75,11 @@ export function createState(random, mode, seed) {
   for (let i = 0; i < 6; i += 1) {
     state.colonists.push(makeColonist(state, names[i], random));
   }
+  for (const c of state.colonists) state.usedNames.add(c.name);
   assignJobs(state);
   state.threat = nextThreat(state);
   pushLog(state, 'Welcome to Embervale. Six mouths, one farm — keep them fed.');
+  pushLog(state, 'Build a Lumber Camp first — wood runs out fast.');
   return state;
 }
 
@@ -180,6 +183,19 @@ export function awardMedal(state, id) {
   if (state.medals.has(id)) return false;
   state.medals.add(id);
   return true;
+}
+
+/**
+ * A fresh name for a newcomer: never one the colony has used before — not a
+ * colonist still here, and not one who died or walked away. Returns null
+ * when all 24 names are spent.
+ */
+export function claimName(state) {
+  const free = NAMES.filter((n) => !state.usedNames.has(n));
+  if (free.length === 0) return null;
+  const name = free[Math.floor(state.random() * free.length)];
+  state.usedNames.add(name);
+  return name;
 }
 
 /** Count of each building the colony owns. */

@@ -1,12 +1,14 @@
 // Boot and the one loop: input is read every frame, the valley advances in
 // fixed 1/60 s steps (several in a slow frame, none in a fast one), and the
-// renderer paints what is there. The game moves between four screens: title,
-// play, paused and game over. Restart is instant — one key, no menu.
+// renderer paints what is there. The game moves between five screens: title,
+// play, paused, game over, and the win — the Ember Festival, reached by
+// surviving 28 days with 6 buildings or more. Restart is instant — one key,
+// no menu.
 //
 // ?seed=N fixes the valley. ?mode=daily plays the Daily Seed (the seed is the
-// date). ?shot=start|play|end (with &seed=N) stages that scene instead of
+// date). ?shot=start|play|end|win (with &seed=N) stages that scene instead of
 // running the loop, paints it, and sets window.__shotReady for a screenshot.
-import { BEST_KEY, BUILD_ORDER, DAY_SECONDS, FIELD, GRID, STEP } from './config.js';
+import { BEST_KEY, BUILDINGS, BUILD_ORDER, DAY_SECONDS, FIELD, GRID, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createState } from './state.js';
 import { dayTick, startExpedition } from './economy.js';
@@ -18,7 +20,7 @@ import {
   ACTION_SPEED_3, ACTION_TRADE_BUY, ACTION_TRADE_SELL, createInput,
 } from './input.js';
 import { createAudio } from './audio.js';
-import { createRenderer, PANEL, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { createRenderer, COLLAPSED_BUILD, PANEL, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN } from './render.js';
 import { stageShot } from './shots.js';
 
 /** The longest frame the loop catches up on; a longer stall is dropped, not replayed. */
@@ -97,10 +99,15 @@ function step(dt) {
     dayTick(state);
     audio.day();
     if (state.over) {
-      screen = SCREEN_OVER;
+      screen = state.over.won ? SCREEN_WIN : SCREEN_OVER;
       saveBest();
-      audio.alarm();
-      say(`The colony failed — ${state.over.cause}. Press R to try again.`);
+      if (state.over.won) {
+        audio.coin();
+        say('The Ember Festival! Embervale endures — press R for a new valley.');
+      } else {
+        audio.alarm();
+        say(`The colony failed — ${state.over.cause}. Press R to try again.`);
+      }
     }
   }
 }
@@ -129,13 +136,24 @@ function handleMapClick(point) {
       say(result.ok ? 'Repaired.' : result.why);
       if (result.ok) audio.build();
     } else {
-      say(`${plot.building} — click B, then a building, then an empty plot to build.`);
+      say(`${BUILDINGS[plot.building].name} — pick a building in the menu, then click an empty plot.`);
     }
   }
 }
 
-/** A click in the side panel: pick a building, or a panel button. */
+/** A click in the side panel: pick a building, or a panel button. When the
+ * menu is folded away, only its one button answers — and it reopens it. */
 function handlePanelClick(point) {
+  if (!ui.buildOpen) {
+    const b = COLLAPSED_BUILD;
+    if (point.x >= b.x && point.x <= b.x + b.w && point.y >= b.y && point.y <= b.y + b.h) {
+      ui.buildOpen = true;
+      audio.click();
+      say('Build menu open — pick a building, click a plot.');
+      return true;
+    }
+    return false;
+  }
   if (point.x < PANEL.x || point.x > PANEL.x + PANEL.w) return false;
   const menu = BUILD_ORDER;
   const bw = (PANEL.w - 32 - 8) / 2;
@@ -157,11 +175,13 @@ function handlePanelClick(point) {
 
 function handleAction(action) {
   if (screen === SCREEN_TITLE) {
-    if (action === ACTION_CONFIRM || action === ACTION_MODE_CLASSIC) startGame('classic');
-    else if (action === ACTION_MODE_DAILY) startGame('daily');
+    // Keys 1 and 2 pick the mode the cards advertise — they are not speed
+    // keys here, because the game has not started yet.
+    if (action === ACTION_CONFIRM || action === ACTION_MODE_CLASSIC || action === ACTION_SPEED_1) startGame('classic');
+    else if (action === ACTION_MODE_DAILY || action === ACTION_SPEED_2) startGame('daily');
     return;
   }
-  if (screen === SCREEN_OVER) {
+  if (screen === SCREEN_OVER || screen === SCREEN_WIN) {
     if (action === ACTION_RESTART || action === ACTION_CONFIRM) startGame(state.mode);
     return;
   }

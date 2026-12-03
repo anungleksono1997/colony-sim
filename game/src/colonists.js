@@ -37,9 +37,3 @@ export function colonistPosition(state, c) {
   }
   return { x: home.x + offset, y: home.y, atWork: false };
 }
-
-/** A one-line summary for the colonist list: name, job, fed or hungry. */
-export function colonistLine(c) {
-  const status = c.away ? 'away' : c.hungry ? 'HUNGRY' : c.job;
-  return `${c.name} — ${status}`;
-}

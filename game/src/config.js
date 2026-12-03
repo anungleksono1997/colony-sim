@@ -70,7 +70,7 @@ export const MEDALS = [
   { id: 'expedition', name: 'Safe Return', desc: 'Bring an expedition home loaded.' },
   { id: 'wolves', name: 'Wolf-Proof', desc: 'Turn a wolf pack away with a tower.' },
   { id: 'day-28', name: 'One Full Year', desc: 'Reach day 28.' },
-  { id: 'day-56', name: 'Two Full Years', desc: 'Reach day 56.' },
+  { id: 'score-10000', name: 'Ten Thousand', desc: 'Reach 10,000 score.' },
 ];
 
 // The earth-and-leaf palette: sand, terracotta, leaf green, river blue.
