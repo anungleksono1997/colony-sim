@@ -7,12 +7,17 @@
 // the vendored make.fun library. The game itself: found a valley, keep every
 // mouth fed — food in must beat mouths fed, every day — while seasons turn,
 // wolves come every fifth night, and fed days in a row multiply the score.
+// Survive 28 days with 6 buildings or more and the Ember Festival is won.
 //
-// Verified 3 Dec 2026: two local runs write byte-identical output
-// (dossier.json 503,263 bytes, under the 1.5 MiB cap; three screenshots,
-// each a 1280x720 PNG under 256 KiB).
+// Verified 3 Dec 2026: two local runs write byte-identical output, sha256
+// bc5ce0e37c2dba5f7c421d15ae53ce8e2cf21879a64cca679294918edfd066ea
+// (dossier.json 761,232 bytes, under the 1.5 MiB cap; four screenshots, the
+// play scene as cover, each a 1280x720 PNG under 256 KiB); `node --check`
+// clean on all game sources, zero external refs in game/, and a headless
+// playtest that wins on day 29 and fails without building.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
+// Serve it locally with `python3 -m http.server` from this directory, then
+// open http://localhost:8000/game/.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
